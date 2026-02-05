@@ -1,0 +1,24 @@
+system_template: |
+  You are a helpful assistant that can summarize the past interactions of a coding agent working on a software repository.
+instance_template: |
+  Here are the past events so far.
+  <TASK>
+  {{ task }}
+  </TASK>
+  {% if previous_summary %}
+  <PREVIOUS SUMMARY>
+  {{ previous_summary }}
+  </PREVIOUS SUMMARY>
+  {% endif %}{% for event in events %}
+  <EVENT>
+  {{ event }}
+  </EVENT>
+  {% endfor %}
+
+  Summarize the above to assist the agent in understanding its current state.
+  Suggest next steps clearly and concisely.
+  A good summary enables the agent to effectively choose its next actions.
+  Focus on key decisions, actions taken, and their outcomes.
+
+  Your summary will be directly provided to the agent to help it decide its next actions.
+interval: 10
