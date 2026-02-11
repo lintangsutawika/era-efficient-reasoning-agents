@@ -73,7 +73,7 @@ def main(cfg: DictConfig) -> None:
         reward_list = reward_cfg.reward
     else:
         reward_list = [
-            {"fn": "resolve_reward"},
+            # {"fn": "resolve_reward"},
             {"fn": "patch_reward"},
             ]
 
