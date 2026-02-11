@@ -1,24 +1,4 @@
 #!/bin/bash
-#SBATCH --partition=flame
-#SBATCH --qos=flame-16gpu-b_qos
-#SBATCH --account=gneubig
-#SBATCH --job-name=cso
-#SBATCH --output=../logs/%j.out
-#SBATCH --error=../logs/%j.out
-#SBATCH --gres=gpu:8
-#SBATCH --nodes=1
-#SBATCH --time=10-00:00:00
-#SBATCH --mem=1500G
-#SBATCH --cpus-per-task=64
-#SBATCH --ntasks-per-node=1
-#SBATCH --exclude=orchard-flame-16
-
-# export REWARD=file_loc
-# sbatch scripts/run_async_training.sh \
-#   -m Qwen/Qwen3-8B -n 8 -b 1 -i 4 -t 4 \
-#   -d /project/flame/lsutawik/rca-reasoning-coding-agents/data/swe_smith_short/ \
-#   -s /project/flame/lsutawik/rca-reasoning-coding-agents/ckpts/qwen3-8b-8x8-${REWARD}/ \
-#   -o "+generator.reward=configs/rewards/${REWARD}.yaml"
 
 . .env
 
@@ -108,8 +88,8 @@ uv run --isolated -m era.train \
   trainer.micro_train_batch_size_per_gpu=${MICRO_BATCH_SIZE} \
   trainer.dump_data_batch=true \
   trainer.export_path="${CKPT_PATH}exported_model/" \
-  trainer.hf_save_interval=10 \
-  trainer.ckpt_interval=100 \
+  trainer.hf_save_interval=5 \
+  trainer.ckpt_interval=10 \
   trainer.use_sample_packing=false \
   trainer.max_prompt_length=32768 \
   generator.sampling_params.max_generate_length=${MAX_LENGTH} \
