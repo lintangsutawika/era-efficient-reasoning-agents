@@ -5,11 +5,11 @@ instance_template: |
   <TASK>
   {{ task }}
   </TASK>
-  {% if previous_summary %}
+  {% if previous_summary %}{% for summary in previous_summary %}
   <PREVIOUS SUMMARY>
-  {{ previous_summary }}
+  {{ summary }}
   </PREVIOUS SUMMARY>
-  {% endif %}{% for event in events %}
+  {% endfor %}{% endif %}{% for event in events %}
   <EVENT>
   {{ event }}
   </EVENT>
