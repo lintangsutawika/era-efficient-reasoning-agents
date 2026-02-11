@@ -16,9 +16,9 @@ def resolve_reward(
     reward = 0
     if patch.startswith("diff --git"):
 
-        # with 5 minutes timeout
+        # with 2 minutes timeout
         try:
-            with timeout(300):
+            with timeout(120):
                 result = evaluate_trajectory(
                     instance, patch, 
                     {"environment": {"environment_class": "singularity"},
