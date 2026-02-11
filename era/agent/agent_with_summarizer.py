@@ -16,6 +16,7 @@ class DefaultAgentWithSummarizer(DefaultAgent):
         self.summarizer_config = AgentConfig(**self.summarizer_kwargs)
         self.use_summarization = self.summarizer_model_name is not None
         self.last_summary = None
+        self.summary_list = None
         self.trajectory = []
         self.all_messages = None
         self.task = None
@@ -80,6 +81,9 @@ class DefaultAgentWithSummarizer(DefaultAgent):
                     msg_string += f"{content}\nTool: {tool_arg}"
                 elif role == "tool":
                     raw_output = msg["extra"]["raw_output"]
+                    if len(raw_output) > 5000:
+                        raw_output = raw_output[:2500] + "\n...[truncated]..." + raw_output[-2500:]
+
                     msg_string += f"\nEnvironment:\n{raw_output}"
                     parsed_messages.append(msg_string)
                     msg_string = ""
@@ -91,7 +95,7 @@ class DefaultAgentWithSummarizer(DefaultAgent):
             self.all_messages.extend(messages[2:])
 
         template_vars = {
-            "previous_summary": self.last_summary,
+            "previous_summary": self.summary_list,
             "task": self.task, 
             "events": _parse_messages(messages[2:]),  # Exclude initial system message
             }
@@ -108,6 +112,10 @@ class DefaultAgentWithSummarizer(DefaultAgent):
         prompt_token_ids = summary_response.prompt_token_ids
         summary_token_ids = summary_response.choices[0]["provider_specific_fields"]["token_ids"]
         self.last_summary = summary_response.choices[0].message.content
+        if self.summary_list is None:
+            self.summary_list = [self.last_summary]
+        else:
+            self.summary_list.append(self.last_summary)
 
         self.messages = []
         self.add_messages(
