@@ -1,4 +1,6 @@
-deliberator_model_name: "litellm_proxy/neulab/gpt-5-mini"
+deliberator_model_name: 
+deliberator_base_url: 
+deliberator_api_key: 
 agent:
   system_template: |
     You are a helpful assistant that can interact with a computer shell to solve programming tasks.
@@ -122,6 +124,7 @@ environment:
   environment_class: singularity
 
 model:
+  cost_tracking: "ignore_errors"
   observation_template: |
     {%- if output.output | length < 5000 -%}
     {
