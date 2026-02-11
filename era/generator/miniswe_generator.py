@@ -36,7 +36,7 @@ from era.rewards import get_reward_function
 import litellm
 litellm._turn_on_debug()
 
-@ray.remote(num_cpus=0.01)
+@ray.remote(num_cpus=0.01, max_retries=0)
 def single_rollout(
     instance: dict,
     agent_cfg: dict,
@@ -95,18 +95,26 @@ def single_rollout(
 
         result = agent.run(instance["problem_statement"])  # type: ignore[arg-type]
         submission = result["submission"]
-        exit_status = result["exit_status"]
+        exit_status = {"status": result["exit_status"], "exception": None}
 
     except Exception as e:
         # print(f"Error during agent rollout: {e}")
-        exit_status = "error"
+        exit_status = {"status": "error", "exception": str(e)}
         submission = ""
 
+    finally:
+        # Always try to cleanup environment, even on errors
+        try:
+            env.cleanup()
+        except Exception as cleanup_error:
+            import logging
+            logging.getLogger("minisweagent.environment").warning(
+                f"Failed to cleanup environment: {cleanup_error}"
+            )
+            env.__del__()
 
     summarization_traj = agent.get_trajectory()
     all_messages = agent.get_all_messages()
-    
-    env.__del__()
 
     return (all_messages, summarization_traj, submission, exit_status)
 
@@ -157,6 +165,8 @@ class MiniSweGenerator(SkyRLGymGenerator):
         summarizer_config = yaml.safe_load(get_config_path(self.generator_cfg.summarizer_config_path).read_text())
 
         deliberator_model_name = agent_config.get("deliberator_model_name", None)
+        deliberator_api_key = agent_config.get("deliberator_api_key", None)
+        deliberator_base_url = agent_config.get("deliberator_base_url", None)
         # deliberator_model_name = self.generator_cfg.get("deliberator_model_name", None)
         assert deliberator_model_name is not None, "deliberator_model_name must be specified in generator_cfg.agent_config_path"
 
@@ -164,25 +174,31 @@ class MiniSweGenerator(SkyRLGymGenerator):
         summarizer_api_key = "sk-xxx"
         summarizer_base_url = self.base_url
 
-        deliberator_api_key = os.environ.get("DELIBERATOR_API_KEY", None)
-        deliberator_base_url = os.environ.get("DELIBERATOR_API_URL", None)
-        assert deliberator_api_key is not None, "DELIBERATOR_API_KEY environment variable not set"
-        assert deliberator_base_url is not None, "DELIBERATOR_API_URL environment variable not set"
+        if deliberator_api_key is None:
+            deliberator_api_key = os.environ.get("DELIBERATOR_API_KEY", None)
+        if deliberator_base_url is None:
+            deliberator_base_url = os.environ.get("DELIBERATOR_API_URL", None)
+        assert deliberator_api_key is not None, "deliberator_api_key variable not set"
+        assert deliberator_base_url is not None, "deliberator_base_url variable not set"
         
-        # try:
-        all_messages, summarization_traj, submission, exit_status = await single_rollout.remote(
-            instance,
-            agent_config,
-            summarizer_model_name,
-            summarizer_base_url,
-            summarizer_api_key,
-            summarizer_config,
-            deliberator_model_name,
-            deliberator_base_url,
-            deliberator_api_key,
-            "swe-smith",
-            )
-        # except:
+        try:
+            all_messages, summarization_traj, submission, exit_status = await single_rollout.remote(
+                instance,
+                agent_config,
+                summarizer_model_name,
+                summarizer_base_url,
+                summarizer_api_key,
+                summarizer_config,
+                deliberator_model_name,
+                deliberator_base_url,
+                deliberator_api_key,
+                "swe-smith",
+                )
+        except:
+            exit_status = {"status": "error", "exception": "Exception in agent rollout"}
+            all_messages = []
+            summarization_traj = [[[0], [0]]]
+            submission = ""
         
 
         # Reward Manager
@@ -256,14 +272,14 @@ class MiniSweGenerator(SkyRLGymGenerator):
             os.makedirs(path, exist_ok=True)
 
         instance_id = env_extras["instance_id"]
-        if exit_status == "error":
+        if exit_status["status"] == "error":
             filename = f"{instance_id}_{trajectory_id.repetition_id}.error"
             filename_path = path + filename
             print(f"Saving error to {filename_path}")
             if use_gcs == False:
                 os.makedirs(os.path.dirname(filename_path), exist_ok=True)
             with fs.open(filename_path, "w", auto_mkdir=True) as f:
-                f.write(exit_status)
+                f.write(exit_status["exception"])
         else:
             filename = f"{instance_id}_{trajectory_id.repetition_id}.json"
             filename_path = path + filename
@@ -284,8 +300,6 @@ class MiniSweGenerator(SkyRLGymGenerator):
             print(f"Saving trajectory to {filename_path}")
             with fs.open(filename_path, "w", auto_mkdir=True) as f:
                 json.dump(result_dict, f, indent=2) #, sort_keys=True, ensure_ascii=False)
-
-
 
         return [rollout_list, reward_dict]
 
