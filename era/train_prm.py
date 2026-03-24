@@ -63,6 +63,7 @@ def parse_args():
     parser.add_argument("--eval_split", type=str, default=None)
     parser.add_argument("--logging_steps", type=int, default=10)
     parser.add_argument("--save_steps", type=int, default=500)
+    parser.add_argument("--max_steps", type=int, default=None)
 
     return parser.parse_args()
 
@@ -127,6 +128,7 @@ def main():
         gradient_accumulation_steps=args.gradient_accumulation_steps,
         learning_rate=args.learning_rate,
         max_length=args.max_length,
+        max_steps=args.max_steps if args.max_steps else -1,
         warmup_ratio=args.warmup_ratio,
         bf16=args.bf16,
         gradient_checkpointing=args.gradient_checkpointing,
